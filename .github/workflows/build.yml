@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: misty-android-build-${{ github.ref }}
@@ -104,4 +104,18 @@ jobs:
           name: misty-debug-apk
           path: ${{ steps.project_dir.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+          compression-level: 0
           if-no-files-found: error
+
+      - name: Publish Direct APK to GitHub Release
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        working-directory: ${{ steps.project_dir.outputs.dir }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="latest-debug"
+          gh release delete "$TAG" --yes 2>/dev/null || true
+          gh release create "$TAG" app/build/outputs/apk/debug/app-debug.apk \
+            --title "MISTY Debug APK (Latest)" \
+            --notes "Direct app-debug.apk download (no ZIP extraction needed)." \
+            --target "${{ github.sha }}"
